@@ -58,21 +58,21 @@ if ($LASTEXITCODE -ne 0) { throw 'Server build failed' }
 # Clean and create staging directory
 if (Test-Path $StagingDir) { Remove-Item $StagingDir -Recurse -Force }
 New-Item -ItemType Directory -Path (Join-Path $StagingDir 'BepInEx\plugins') -Force | Out-Null
-New-Item -ItemType Directory -Path (Join-Path $StagingDir 'SPT\user\mods\Refringe-BetterBackpacks') -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $StagingDir 'SPT_Runtime\user\mods\Refringe-BetterBackpacks') -Force | Out-Null
 
 # Copy DLLs to staging
 Copy-Item (Join-Path $ClientDir 'bin\Release\netstandard2.1\BetterBackpacks.dll') `
           (Join-Path $StagingDir 'BepInEx\plugins\BetterBackpacks.dll')
 
 Copy-Item (Join-Path $ServerDir 'bin\Release\BetterBackpacks.dll') `
-          (Join-Path $StagingDir 'SPT\user\mods\Refringe-BetterBackpacks\BetterBackpacks.dll')
+          (Join-Path $StagingDir 'SPT_Runtime\user\mods\Refringe-BetterBackpacks\BetterBackpacks.dll')
 
 Copy-Item (Join-Path $ServerDir 'config.json') `
-          (Join-Path $StagingDir 'SPT\user\mods\Refringe-BetterBackpacks\config.json')
+          (Join-Path $StagingDir 'SPT_Runtime\user\mods\Refringe-BetterBackpacks\config.json')
 
 # Create zip
 if (Test-Path $ZipPath) { Remove-Item $ZipPath -Force }
-Compress-Archive -Path (Join-Path $StagingDir 'BepInEx'), (Join-Path $StagingDir 'SPT') `
+Compress-Archive -Path (Join-Path $StagingDir 'BepInEx'), (Join-Path $StagingDir 'SPT_Runtime') `
                  -DestinationPath $ZipPath
 
 # Clean up staging

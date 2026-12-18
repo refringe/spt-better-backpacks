@@ -1,18 +1,18 @@
 using System.Reflection;
 using BetterBackpacks.Models;
+using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
-using SPTarkov.Server.Core.Helpers;
-using SPTarkov.Server.Core.Models.Utils;
+using SPTarkov.Server.Core.Helpers.Server;
 
 namespace BetterBackpacks.Services;
 
-[Injectable(InjectionType.Singleton, TypePriority = OnLoadOrder.PreSptModLoader + 1)]
+[Injectable(InjectionType.Singleton, TypePriority = OnLoadOrder.Preload + 1)]
 public class ConfigService(ISptLogger<ConfigService> logger, ModHelper modHelper) : IOnLoad
 {
     public ModConfig Config { get; private set; } = new();
 
-    public Task OnLoad()
+    public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         ReloadFromDisk();
         return Task.CompletedTask;

@@ -1,44 +1,51 @@
 using System.Linq;
 using BetterBackpacks.Models;
 using BetterBackpacks.Services;
+using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
-using SPTarkov.Server.Core.Helpers;
+using SPTarkov.Server.Core.Helpers.Items;
+using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Mod;
-using SPTarkov.Server.Core.Models.Utils;
-using SPTarkov.Server.Core.Services;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Web;
 
 namespace BetterBackpacks;
 
-public record ModMetadata : AbstractModMetadata, IModWebMetadata
+public record ModMetadata : IModMetadata, IModBlazorMetadata
 {
-    public override string ModGuid { get; init; } = "com.refringe.betterbackpacks";
-    public override string Name { get; init; } = "BetterBackpacks";
-    public override string Author { get; init; } = "Refringe";
-    public override List<string>? Contributors { get; init; } = ["Josh Mate"];
-    public override SemanticVersioning.Version Version { get; init; } = new("1.0.1");
-    public override SemanticVersioning.Range SptVersion { get; init; } = new("~4.0.0");
+    public string ModGuid { get; init; } = "com.refringe.betterbackpacks";
+    public string Name { get; init; } = "BetterBackpacks";
+    public string Author { get; init; } = "Refringe";
+    public List<string>? Contributors { get; init; } = ["Josh Mate"];
+    public SemanticVersioning.Version Version { get; init; } = new("1.1.0");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.0");
+    public bool HasPrepatcher { get; init; }
 
-    public override List<string>? Incompatibilities { get; init; }
-    public override Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
-    public override string? Url { get; init; }
-    public override bool? IsBundleMod { get; init; }
-    public override string License { get; init; } = "MIT";
+    public List<string>? Incompatibilities { get; init; }
+    public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
+    public string? Url { get; init; }
+    public string License { get; init; } = "MIT";
+
+    public string? WWWRootUrl { get; init; }
+    public string? HomePage { get; init; } = "/better-backpacks";
+    public string? HomePageDescription { get; init; } = "Configure backpack grid sizes.";
 }
 
-[Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 1)]
+// Runs just before profiles load, which is the last point at which other mods can add items.
+[Injectable(TypePriority = OnLoadOrder.SaveCallbacks - 1)]
 public class BetterBackpacksPlugin(
     ISptLogger<BetterBackpacksPlugin> logger,
-    DatabaseService databaseService,
+    TemplateTable templateTable,
     ItemHelper itemHelper,
     ConfigService configService,
     HttpServerHelper httpServerHelper
 ) : IOnLoad
 {
-    public Task OnLoad()
+    public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         ApplyConfig();
 
@@ -52,7 +59,7 @@ public class BetterBackpacksPlugin(
 
     public void ApplyConfig()
     {
-        var items = databaseService.GetItems();
+        var items = templateTable.Items;
         var configuredCount = 0;
         var dynamicCount = 0;
         var config = configService.Config;
@@ -66,8 +73,8 @@ public class BetterBackpacksPlugin(
                 continue;
             }
 
-            // Skip the endless backpack (Terraplane) — it has a massive grid by design.
-            if (id.ToString() == ItemTpl.BACKPACK_MYSTERY_RANCH_TERRAPLANE)
+            // Skip the endless backpack (Terraplane), which has a massive grid by design.
+            if (id == ItemTpl.BACKPACK_MYSTERY_RANCH_TERRAPLANE)
             {
                 continue;
             }
@@ -208,17 +215,13 @@ public class BetterBackpacksPlugin(
         return modified;
     }
 
-    /// <summary>
-    /// Calculates new grid dimensions that increase total cells by at least the given
-    /// percentage while keeping the width at or below <see cref="MaxGridWidth"/>.
-    /// Picks the smallest total that meets the target across all valid widths.
-    /// </summary>
+    /// <summary>Returns the smallest grid that meets the increase within <see cref="MaxGridWidth"/>.</summary>
     private static (int CellsH, int CellsV) CalculateIncreasedGrid(int cellsH, int cellsV, int increasePercent)
     {
         var currentCells = cellsH * cellsV;
         var targetCells = (int)Math.Ceiling(currentCells * (1.0 + increasePercent / 100.0));
 
-        // Start from the current width (capped at max) to avoid reducing columns.
+        // Start from the current width, capped at the maximum.
         var startWidth = Math.Min(cellsH, MaxGridWidth);
         var bestW = startWidth;
         var bestV = (int)Math.Ceiling((double)targetCells / startWidth);

@@ -7,14 +7,7 @@ using UnityEngine;
 
 namespace BetterBackpacks.Patches
 {
-    /// <summary>
-    /// Forces backpacks to use <see cref="GeneratedGridsView"/> instead of static
-    /// <see cref="TemplatedGridsView"/> layouts. Templated layouts bake grid positions into
-    /// Unity prefabs, which means they cannot adapt when grid dimensions are modified at
-    /// runtime. By intercepting <see cref="ContainedGridsView.CreateGrids"/> for backpacks
-    /// that have a <see cref="GridLayoutComponent"/>, we force instantiation of the dynamic
-    /// template so that grid views are created to match actual grid data.
-    /// </summary>
+    /// <summary>Creates backpack grids with the dynamic <see cref="GeneratedGridsView"/> template.</summary>
     internal class CreateGridsPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
@@ -26,11 +19,7 @@ namespace BetterBackpacks.Patches
             );
         }
 
-        /// <summary>
-        /// Intercepts grid creation for backpacks that would normally load a static rig
-        /// layout prefab. Instead, instantiates the dynamic <see cref="GeneratedGridsView"/>
-        /// template which creates one <see cref="GridView"/> per grid at runtime.
-        /// </summary>
+        /// <summary>Instantiates the dynamic template for backpacks with a static layout component.</summary>
         [PatchPrefix]
         private static bool Prefix(
             Item item,
@@ -39,13 +28,12 @@ namespace BetterBackpacks.Patches
         )
         {
             // Only backpacks; everything else is out of scope for this mod.
-            if (item is not BackpackItemClass)
+            if (item is not Backpack)
             {
                 return true;
             }
 
-            // If the backpack has no static layout component, it already uses the dynamic
-            // template. Let the original method handle it.
+            // Backpacks without a static layout component already use the dynamic template.
             var layoutComponent = item.GetItemComponent<GridLayoutComponent>();
             if (layoutComponent == null)
             {

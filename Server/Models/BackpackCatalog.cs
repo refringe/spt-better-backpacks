@@ -1,4 +1,4 @@
-using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Enums;
 
 namespace BetterBackpacks.Models;
 
@@ -17,9 +17,7 @@ public static class BackpackCatalog
 
     public static readonly Dictionary<string, Entry> All = new()
     {
-        // =====================================================================
-        // Tier 1 — Easy access (Trader LL1-2), ~20-25% buff
-        // =====================================================================
+        // Tier 1: easy access (Trader LL1-2), ~20-25% buff
         [ItemTpl.BACKPACK_TACTICAL_SLING_BAG_KHAKI] = new(
             "Tactical Sling Bag (Khaki)",
             "Tier 1",
@@ -71,9 +69,7 @@ public static class BackpackCatalog
             ]
         ),
 
-        // =====================================================================
-        // Tier 2 — Medium (Trader LL3, common flea), ~20-25% buff
-        // =====================================================================
+        // Tier 2: medium (Trader LL3, common flea), ~20-25% buff
         [ItemTpl.BACKPACK_DUFFLE_BAG] = new("Duffle Bag", "Tier 2", [new() { CellsH = 5, CellsV = 3 }]),
         [ItemTpl.BACKPACK_LOLKEK_3F_TRANSFER_TOURIST] = new(
             "LolKek 3F Transfer Tourist",
@@ -167,9 +163,7 @@ public static class BackpackCatalog
             [new() { CellsH = 3, CellsV = 5 }, new() { CellsH = 4, CellsV = 6 }]
         ),
 
-        // =====================================================================
-        // Tier 3 — Hard to obtain (Quest-locked, LL4, boss drops), ~25-35% buff
-        // =====================================================================
+        // Tier 3: hard to obtain (Quest-locked, LL4, boss drops), ~25-35% buff
         [ItemTpl.BACKPACK_SANITARS_BAG] = new(
             "Sanitar's Bag",
             "Tier 3",
@@ -219,9 +213,7 @@ public static class BackpackCatalog
             [new() { CellsH = 6, CellsV = 4 }, new() { CellsH = 5, CellsV = 3 }, new() { CellsH = 5, CellsV = 3 }]
         ),
 
-        // =====================================================================
-        // Tier 4 — Rare (FIR only), top-end pushed to ~70 cells
-        // =====================================================================
+        // Tier 4: rare (FIR only), top-end pushed to ~70 cells
         [ItemTpl.BACKPACK_MYSTERY_RANCH_NICE_COMM_3_BVS_FRAME_SYSTEM_COYOTE] = new(
             "NICE COMM 3 BVS (Coyote)",
             "Tier 4",
@@ -273,9 +265,7 @@ public static class BackpackCatalog
             ]
         ),
 
-        // =====================================================================
-        // Special — Filter removal only (no size buff)
-        // =====================================================================
+        // Special: filter removal only (no size buff)
         [ItemTpl.BACKPACK_LBT2670_SLIM_FIELD_MED_PACK_BLACK] = new(
             "LBT-2670 Med Pack (Black)",
             "Special",

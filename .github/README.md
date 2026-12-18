@@ -22,7 +22,7 @@ If you experience any problems, please [submit a detailed bug report](https://gi
 This project has two components built with different .NET SDKs:
 
 - **Client** — A BepInEx plugin targeting `netstandard2.1`
-- **Server** — An SPT server mod targeting `net9.0`
+- **Server** — An SPT server mod targeting `net10.0`
 
 To build the project locally:
 

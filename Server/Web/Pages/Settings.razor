@@ -135,7 +135,7 @@
             return;
         }
 
-        var result = await DialogService.ShowMessageBox(
+        var result = await DialogService.ShowMessageBoxAsync(
             "Remove Grid",
             $"Remove Grid {index + 1}?",
             yesText: "Remove", cancelText: "Cancel");

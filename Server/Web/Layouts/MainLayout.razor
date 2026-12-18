@@ -1,41 +1,32 @@
-@using SPTarkov.Server.Web.Components.Layout
-@inherits BaseMudBlazorLayout
+@using SPTarkov.Server.Web.Layout
+@inherits LayoutComponentBase
+@layout BaseMudBlazorLayout
 @inject ConfigService ConfigService
 @inject BetterBackpacksPlugin Plugin
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
-<HeadContent>
-    <link href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" rel="stylesheet" />
-</HeadContent>
+<PageTitle>Better Backpacks</PageTitle>
 
-<MudThemeProvider IsDarkMode="true" />
-<MudPopoverProvider />
-<MudDialogProvider />
-<MudSnackbarProvider />
-
-<MudLayout>
-    <MudAppBar Elevation="1">
-        <MudText Typo="Typo.h6">Better Backpacks</MudText>
-        <MudSpacer />
-        <MudButton Variant="Variant.Outlined" Color="Color.Warning"
-                   StartIcon="@Icons.Material.Filled.RestartAlt"
-                   OnClick="ResetAll"
-                   Class="mr-2">
-            Reset All
-        </MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.Save"
-                   OnClick="SaveConfig">
-            Save
-        </MudButton>
-    </MudAppBar>
-    <MudMainContent Class="pa-4 mt-16">
-        @Body
-    </MudMainContent>
-</MudLayout>
-
-<script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+<div class="spt-page pa-4">
+    <MudContainer MaxWidth="MaxWidth.Medium">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+            <MudText Typo="Typo.h5">Better Backpacks</MudText>
+            <MudSpacer />
+            <MudButton Variant="Variant.Outlined" Color="Color.Warning"
+                       StartIcon="@Icons.Material.Filled.RestartAlt"
+                       OnClick="ResetAll">
+                Reset All
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Save"
+                       OnClick="SaveConfig">
+                Save
+            </MudButton>
+        </MudStack>
+    </MudContainer>
+    @Body
+</div>
 
 @code {
     private async Task SaveConfig()
@@ -54,7 +45,7 @@
 
     private async Task ResetAll()
     {
-        var result = await DialogService.ShowMessageBox(
+        var result = await DialogService.ShowMessageBoxAsync(
             "Reset All",
             "Reset all backpack configurations to their default values? Changes are not saved until you click Save.",
             yesText: "Reset", cancelText: "Cancel");

@@ -10,12 +10,7 @@ using UnityEngine.UI;
 
 namespace BetterBackpacks.Patches
 {
-    /// <summary>
-    /// Arranges multiple backpack grids using the Maximal Rectangles Best Short Side Fit
-    /// (BSSF) bin packing algorithm. When a backpack has more grids than can fit in a
-    /// single row (exceeding <see cref="MaxColumns"/> cells wide), this patch repositions
-    /// all grid views into a compact layout and resizes the parent container to fit.
-    /// </summary>
+    /// <summary>Repacks backpack grids wider than <see cref="MaxColumns"/> cells using BSSF bin packing.</summary>
     internal class ContainedGridsViewShowPatch : ModulePatch
     {
         /// <summary>Maximum number of cell columns before grids must wrap.</summary>
@@ -38,10 +33,10 @@ namespace BetterBackpacks.Patches
                 new[]
                 {
                     typeof(CompoundItem),
-                    typeof(ItemContextAbstractClass),
+                    typeof(ItemContext),
                     typeof(GridView[]),
                     typeof(SlotView[]),
-                    typeof(TraderControllerClass),
+                    typeof(ItemController),
                     typeof(FilterPanel),
                     typeof(ItemUiContext),
                     typeof(bool),
@@ -49,10 +44,7 @@ namespace BetterBackpacks.Patches
             );
         }
 
-        /// <summary>
-        /// Rectangle used by the Maximal Rectangles algorithm to track placed grids and
-        /// available free space within the bin/container.
-        /// </summary>
+        /// <summary>Rectangle tracking a placed grid or free space within the packing bin.</summary>
         private readonly struct PackingRect
         {
             public readonly float X;
@@ -71,50 +63,37 @@ namespace BetterBackpacks.Patches
             public float Right => X + W;
             public float Bottom => Y + H;
 
-            /// <summary>
-            /// Returns <c>true</c> if this rectangle contains <paramref name="other"/> rectangle.
-            /// Used during the pruning step to remove redundant rectangles.
-            /// </summary>
+            /// <summary>Returns <c>true</c> if this rectangle fully contains <paramref name="other"/>.</summary>
             public bool Contains(PackingRect other)
             {
                 return X <= other.X && Y <= other.Y && Right >= other.Right && Bottom >= other.Bottom;
             }
 
-            /// <summary>
-            /// Returns <c>true</c> if this rectangle overlaps with <paramref name="other"/> rectangle.
-            /// Used to determine which free rectangles need to be split after a placement.
-            /// </summary>
+            /// <summary>Returns <c>true</c> if this rectangle overlaps <paramref name="other"/>.</summary>
             public bool Overlaps(PackingRect other)
             {
                 return X < other.Right && Right > other.X && Y < other.Bottom && Bottom > other.Y;
             }
         }
 
-        /// <summary>
-        /// After all grid views have been created and shown by the original method, this
-        /// postfix repositions them using the BSSF bin packing algorithm if the total grid
-        /// width exceeds <see cref="MaxColumns"/>.
-        /// </summary>
+        /// <summary>Repositions the shown grid views when their width exceeds <see cref="MaxColumns"/>.</summary>
         [PatchPostfix]
         private static void Postfix(ContainedGridsView __instance, CompoundItem compoundItem)
         {
             // Only repack backpacks; everything else is out of scope for this mod.
-            if (compoundItem is not BackpackItemClass)
+            if (compoundItem is not Backpack)
             {
                 return;
             }
 
-            // Collect grid views that were actually initialized with grid data. The
-            // GridViews array may contain uninitialized entries from templated layouts
-            // where the preset view count exceeds the actual grid count.
+            // Collect the grid views that were initialized with grid data.
             var activeViews = CollectActiveGridViews(__instance.GridViews);
             if (activeViews == null)
             {
                 return;
             }
 
-            // If all grids fit side-by-side in a single row, the default horizontal
-            // layout is fine and no repacking is needed.
+            // Keep the default single-row layout when all grids fit side by side.
             int totalCellWidth = 0;
             foreach (var gv in activeViews)
             {
@@ -126,9 +105,7 @@ namespace BetterBackpacks.Patches
                 return;
             }
 
-            // Disable any layout group on the ContainedGridsView that would fight with
-            // our manual positioning. The prefab may have a HorizontalLayoutGroup that
-            // arranges grids in a single row.
+            // Disable the prefab's layout group that arranges grids in a single row.
             var existingLayout = __instance.GetComponent<LayoutGroup>();
             if (existingLayout != null)
             {
@@ -138,8 +115,7 @@ namespace BetterBackpacks.Patches
             // Run the BSSF algorithm and position each grid view.
             PackGridViews(activeViews, out float totalWidth, out float totalHeight);
 
-            // Update the container's size and layout element so parent layout systems
-            // (equipment container, grid window) can accommodate the new dimensions.
+            // Update the container's size and layout element to the packed dimensions.
             var containerRt = (RectTransform)__instance.transform;
             containerRt.sizeDelta = new Vector2(totalWidth, totalHeight);
             SetLayoutElementSize(__instance, totalWidth, totalHeight);
@@ -148,14 +124,7 @@ namespace BetterBackpacks.Patches
             ResizeParent(__instance, containerRt);
         }
 
-        /// <summary>
-        /// Filters the grid views array to only include views that were initialized with
-        /// actual grid data via <see cref="GridView.Show"/>.
-        /// </summary>
-        /// <returns>
-        /// A list of active grid views with at least two entries, or <c>null</c> if
-        /// repacking is not needed (zero or one active grids).
-        /// </returns>
+        /// <summary>Returns the grid views that hold grid data, or <c>null</c> when fewer than two do.</summary>
         private static List<GridView> CollectActiveGridViews(GridView[] gridViews)
         {
             if (gridViews == null || gridViews.Length <= 1)
@@ -175,9 +144,7 @@ namespace BetterBackpacks.Patches
             return active.Count > 1 ? active : null;
         }
 
-        /// <summary>
-        /// Positions all grid views using the Maximal Rectangles BSSF algorithm.
-        /// </summary>
+        /// <summary>Positions all grid views using the Maximal Rectangles BSSF algorithm.</summary>
         /// <param name="activeViews">The grid views to pack.</param>
         /// <param name="totalWidth">Receives the total pixel width of all placed grids.</param>
         /// <param name="totalHeight">Receives the total pixel height of all placed grids.</param>
@@ -186,17 +153,13 @@ namespace BetterBackpacks.Patches
             totalWidth = 0f;
             totalHeight = 0f;
 
-            // The bin width must accommodate the worst case: MaxColumns individual 1-wide
-            // grids with GridSpacing gaps between each pair. A 1-wide grid is (CellStep + 1)
-            // pixels wide (due to the border pixel).
+            // Bin width fits MaxColumns 1-wide grids of CellStep + 1 pixels with GridSpacing gaps between them.
             float binWidth = MaxColumns * (CellStep + 1) + (MaxColumns - 1) * GridSpacing;
 
             // Initialize with a single free rectangle spanning the entire bin.
             var freeRects = new List<PackingRect> { new PackingRect(0f, 0f, binWidth, BinMaxHeight) };
 
-            // Sort grids by area descending for better packing density. Larger grids
-            // placed first leave more regular gaps for smaller grids to fill. Ties are
-            // broken by height so taller grids create wider horizontal space.
+            // Sort grids by area descending, breaking ties by height descending.
             var sorted = new List<GridView>(activeViews);
             sorted.Sort(
                 (a, b) =>
@@ -217,10 +180,7 @@ namespace BetterBackpacks.Patches
                 float pixelW = rt.sizeDelta.x;
                 float pixelH = rt.sizeDelta.y;
 
-                // Find the best free rectangle using the BSSF algorithm: choose the free
-                // rectangle where the shorter of the two leftover sides (horizontal and
-                // vertical) is minimized. This favors tight fits and avoids creating thin
-                // slivers of waste that are more difficult to fill.
+                // Pick the free rectangle whose shorter leftover side is smallest (BSSF).
                 int bestIdx = FindBestFreeRect(freeRects, pixelW, pixelH);
 
                 // Skip this grid if no free rectangle can contain it.
@@ -241,8 +201,7 @@ namespace BetterBackpacks.Patches
                 // The placed area is padded by GridSpacing on the right and bottom edges.
                 var placed = new PackingRect(pixelX, pixelY, pixelW + GridSpacing, pixelH + GridSpacing);
 
-                // Split all free rectangles that overlap with the placed area, then prune
-                // any that are fully contained within larger free rectangles.
+                // Split the free rectangles overlapping the placed area, then prune the contained ones.
                 SplitAndPruneFreeRects(freeRects, placed);
 
                 // Track the actual content size (without the padding).
@@ -259,13 +218,7 @@ namespace BetterBackpacks.Patches
             }
         }
 
-        /// <summary>
-        /// Scans all free rectangles and returns the index of the one that best fits the
-        /// given dimensions using the Best Short Side Fit algorithm.
-        /// </summary>
-        /// <returns>
-        /// The index of the best free rectangle, or <c>-1</c> if none can contain the grid.
-        /// </returns>
+        /// <summary>Returns the index of the best-short-side-fit free rectangle, or <c>-1</c> if none fits.</summary>
         private static int FindBestFreeRect(List<PackingRect> freeRects, float width, float height)
         {
             int bestIdx = -1;
@@ -296,17 +249,12 @@ namespace BetterBackpacks.Patches
             return bestIdx;
         }
 
-        /// <summary>
-        /// Splits every free rectangle that overlaps with the placed area into up to four
-        /// new free rectangles (the portions above, below, left, and right of the placed
-        /// area), then prunes any free rectangle that is fully contained within another.
-        /// </summary>
+        /// <summary>Splits free rectangles around the placed area, then prunes those contained in another.</summary>
         private static void SplitAndPruneFreeRects(List<PackingRect> freeRects, PackingRect placed)
         {
             var candidates = new List<PackingRect>(freeRects.Count * 2);
 
-            // Split: for each existing free rectangle, either keep it unchanged (if it doesn't
-            // overlap the placed area) or replace it with up to four fragments.
+            // Split: keep non-overlapping free rectangles and replace the others with up to four fragments.
             for (int i = 0; i < freeRects.Count; i++)
             {
                 var fr = freeRects[i];
@@ -341,8 +289,7 @@ namespace BetterBackpacks.Patches
                 }
             }
 
-            // Prune: discard any free rectangle that is fully contained within a larger one.
-            // Only maximal free rectangles are kept. This is O(n^2) but is... probably... fine.
+            // Prune: keep only the free rectangles not contained within another one.
             freeRects.Clear();
             for (int i = 0; i < candidates.Count; i++)
             {
@@ -363,11 +310,7 @@ namespace BetterBackpacks.Patches
             }
         }
 
-        /// <summary>
-        /// Sets the <see cref="LayoutElement"/> on the <see cref="ContainedGridsView"/> so
-        /// that parent layout systems correctly allocate space for the repacked content.
-        /// Creates a new <see cref="LayoutElement"/> component if one does not already exist.
-        /// </summary>
+        /// <summary>Sets the view's <see cref="LayoutElement"/> size, adding the component if missing.</summary>
         private static void SetLayoutElementSize(ContainedGridsView instance, float width, float height)
         {
             var layoutElement = instance.GetComponent<LayoutElement>();
@@ -382,9 +325,7 @@ namespace BetterBackpacks.Patches
             layoutElement.preferredHeight = height;
         }
 
-        /// <summary>
-        /// Pushes the new container size to the parent.
-        /// </summary>
+        /// <summary>Pushes the new container size to the parent.</summary>
         private static void ResizeParent(ContainedGridsView instance, RectTransform containerRt)
         {
             var parent = instance.transform.parent;
@@ -405,11 +346,7 @@ namespace BetterBackpacks.Patches
             }
         }
 
-        /// <summary>
-        /// Resizes a <see cref="GridWindow"/> to fit the repacked grid content. Uses
-        /// corner positions to compute the required size, which is independent of the
-        /// window's anchor and pivot configuration.
-        /// </summary>
+        /// <summary>Grows a <see cref="GridWindow"/> to fit the repacked content using world corners.</summary>
         private static void ResizeGridWindow(RectTransform windowRt, RectTransform containerRt)
         {
             // Measure the window's top-left corner in world space.
@@ -424,8 +361,7 @@ namespace BetterBackpacks.Patches
             float containerBottom = containerCorners[0].y;
             float containerRight = containerCorners[3].x;
 
-            // Expand the window to span from its top-left to the container's bottom-right,
-            // with a small padding margin.
+            // Expand the window to span from its top-left to the container's bottom-right plus padding.
             const float padding = 5f;
             float neededWidth = containerRight - windowLeft + padding;
             float neededHeight = windowTop - containerBottom + padding;
